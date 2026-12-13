@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx expo prebuild --platform android --no-install
+      # signed with the debug key: fine for sideloading, not for Google Play
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+        working-directory: android
+      - run: cp android/app/build/outputs/apk/release/app-release.apk "pathora-$GITHUB_REF_NAME.apk"
+      - run: gh release create "$GITHUB_REF_NAME" "pathora-$GITHUB_REF_NAME.apk" --title "Pathora $GITHUB_REF_NAME" --notes "Android APK for arm64 phones." --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
